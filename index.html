@@ -22,7 +22,7 @@
   <section class="route"><div class="fig" id="fig"><svg id="map" role="img" aria-label="Mapa da rota pelos níveis"></svg></div></section>
   <nav class="band tabsband"><div class="wrap tabs" id="tabs"></div></nav>
   <main class="band"><div class="wrap">
-    <div class="lvlhead"><h2 id="lvltitle"></h2><div class="row"><a class="btn ghost" href="#guia">Guia do plano</a><button class="btn ghost" id="openset">Ajustes</button></div></div>
+    <div class="lvlhead"><h2 id="lvltitle"></h2><div class="row"><a class="btn" href="#fala"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg> Treino de fala</a><a class="btn ghost" href="#guia">Guia do plano</a><button class="btn ghost" id="openset">Ajustes</button></div></div>
     <details class="intro"><summary>Sobre este nível</summary><div id="lvlintro"></div></details>
     <div id="mods"></div>
     <h2 class="stamps-t">Passaporte</h2>
@@ -46,9 +46,23 @@
   <div class="card" id="gbody"></div>
 </div></div>
 
+<div id="fala" class="band"><div class="wrap narrow">
+  <div class="lhead"><button class="btn ghost" id="fback">← Mapa</button><div class="stat"><b id="fcount">0</b><span>frases dominadas de <i id="ftotal">0</i></span></div></div>
+  <h2 style="margin-top:14px">Treino de fala</h2>
+  <p class="later">As frases da sua apostila do dia a dia, trabalho e dev. O 🎤 usa o reconhecimento de fala do navegador: se ele entendeu suas palavras, um nativo também entenderia. Funciona melhor no Chrome, com fone e num lugar silencioso.</p>
+  <p class="later">Pronúncia detalhada: <b class="dstat">desligado</b> <a href="#" id="fset">(ligar em Ajustes)</a></p>
+  <div id="fwarn"></div>
+  <div class="tabs" id="ftabs" style="margin:10px 0"></div>
+  <div class="row"><button class="btn ghost" id="mlist">Lista de frases</button><button class="btn ghost" id="mdrill">Ouça e repita</button><label class="check" id="hideopt" style="margin:0"><input type="checkbox" id="hideen"> Esconder o texto (treino de ouvido)</label></div>
+  <div id="fbody" style="margin-top:14px"></div>
+</div></div>
+
 <div class="modal" id="settings" hidden><div class="card">
   <h2>Ajustes</h2>
   <label class="check"><input type="checkbox" id="free"> Modo livre: abrir todas as fases (para estudar fora de ordem)</label>
+  <h3>Pronúncia detalhada (som por som)</h3>
+  <label class="check"><input type="checkbox" id="detail"> Ativar correção de cada som</label>
+  <p class="later">Baixa uma vez um modelo de IA de cerca de 355 MB, que roda dentro do seu navegador, de graça e sem enviar sua voz para servidor nenhum. Recomendado só no computador (Chrome ou Edge). Status: <b class="dstat">desligado</b></p>
   <label class="field">Voz para ouvir as frases <select id="voice"></select></label>
   <h3>Backup do progresso</h3>
   <p class="later">Copie o código para levar seu progresso para outro aparelho, ou cole um código aqui e importe.</p>
@@ -60,6 +74,8 @@
 </div></div>
 <div class="toast" id="toast" role="status"></div>
 <script src="data.js"></script>
+<script src="frases.js"></script>
+<script src="pron.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

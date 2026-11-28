@@ -3,7 +3,7 @@ const D = window.ROTA;
 const LV = D.levels;
 const KEY = "rota-ingles-v2";
 const XP_STEP = 300;
-let S = {xp: 0, done: {}, days: [], free: false, voice: "", notes: {}, tab: "A1", today: "", todayCount: 0};
+let S = {xp: 0, done: {}, days: [], free: false, voice: "", notes: {}, speak: {}, hideEn: false, detail: false, tab: "A1", today: "", todayCount: 0};
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const $ = id => document.getElementById(id);
@@ -38,13 +38,13 @@ function loadVoices() {
   $("voice").innerHTML = voices.length ? voices.map(v => `<option value="${esc(v.name)}"${v.name === S.voice ? " selected" : ""}>${esc(v.name)} (${esc(v.lang)})</option>`).join("") : "<option>Seu navegador não tem vozes em inglês</option>";
 }
 if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
-function speak(text) {
+function speak(text, rate = 0.92, onend) {
   if (!("speechSynthesis" in window)) { toast("Seu navegador não tem leitura em voz alta"); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[_*]/g, " "));
   const v = voices.find(x => x.name === S.voice) || voices[0];
   if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "en-US";
-  u.rate = 0.92; speechSynthesis.speak(u);
+  u.rate = rate; if (onend) u.onend = onend; speechSynthesis.speak(u);
 }
 
 /* ---------- mapa ---------- */
@@ -144,13 +144,13 @@ function render() {
   let h = `<div class="card"><span class="tag">${esc(st.tag)}</span>`;
   if (st.t === "read") h += st.html + (st.speak ? `<p class="later">Toque nas palavras em itálico para ouvir.</p><div class="row"><input id="say" placeholder="Digite uma palavra ou frase em inglês" style="flex:1 1 220px;font:inherit;font-size:16px;padding:10px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:46px"><button class="btn ghost" data-act="say">${SPK} Ouvir</button></div>` : "");
   if (st.t === "examples") {
-    if (st.ex.length) h += `<p class="later">Toque na frase para ver a tradução e no alto-falante para ouvir.</p>` + st.ex.map(e => `<div class="ex"><button class="spk" data-say="${esc(e.en.replace(/<[^>]+>/g, ""))}" aria-label="Ouvir">${SPK}</button><div class="tx"><b>${e.en}</b>${e.pt ? `<em hidden>${e.pt}</em>` : ""}</div></div>`).join("");
+    if (st.ex.length) h += `<p class="later">Toque na frase para ver a tradução. 🔊 ouvir · 🐢 devagar · 🎤 falar e conferir sua pronúncia.</p>` + st.ex.map(e => phraseCard("x:" + e.en.replace(/<[^>]+>/g, "").slice(0, 80), e.en, e.pt)).join("");
     h += st.html || "";
     if (st.err) h += `<h3>Erros comuns de brasileiros</h3>` + st.err;
   }
   if (st.t === "video") {
     const search = "https://www.youtube.com/results?search_query=" + encodeURIComponent(st.q.trim() + " English grammar lesson");
-    h += st.v.length ? `<div class="vids">${st.v.map(([id, t, ch]) => `<div><div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="${esc(t)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><div class="vmeta"><b>${esc(t)}</b> · ${esc(ch)} · <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">abrir no YouTube</a></div></div>`).join("")}</div><p class="later" style="margin-top:12px">Dica: assista duas vezes hoje com legenda em inglês e uma amanhã sem legenda. <a href="${search}" target="_blank" rel="noopener">Mais vídeos sobre o tema</a></p>`
+    h += st.v.length ? `<div class="vids">${st.v.map(([id, t, ch]) => `<div><div class="vbox"><iframe src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="${esc(t)}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div><div class="vmeta"><b>${esc(t)}</b>${ch ? " · " + esc(ch) : ""} · <a href="https://www.youtube.com/watch?v=${id}" target="_blank" rel="noopener">abrir no YouTube</a></div></div>`).join("")}</div><p class="later" style="margin-top:12px">Dica: assista duas vezes hoje com legenda em inglês e uma amanhã sem legenda. <a href="${search}" target="_blank" rel="noopener">Mais vídeos sobre o tema</a></p>`
       : `<p>Ainda não escolhi um vídeo confiável específico para este tema.</p><a class="btn ghost" href="${search}" target="_blank" rel="noopener">Procurar vídeos no YouTube</a><p class="later" style="margin-top:10px">Prefira canais norte-americanos ou canadenses: Ellii, Bob the Canadian, engVid (Adam), Rachel's English, VOA Learning English.</p>`;
   }
   if (st.t === "quiz") h += (st.html || "") + st.qs.map((q, i) => qBlock(q, `s${step}q${i}`)).join("");
@@ -227,22 +227,341 @@ $("back").addEventListener("click", () => { location.hash = ""; });
 $("gback").addEventListener("click", () => { location.hash = ""; });
 
 /* ---------- ajustes ---------- */
-$("openset").addEventListener("click", () => { $("free").checked = S.free; $("bkp").value = ""; $("resetq").hidden = true; $("settings").hidden = false; });
+$("openset").addEventListener("click", () => { $("free").checked = S.free; $("detail").checked = !!S.detail; $("bkp").value = ""; $("resetq").hidden = true; $("settings").hidden = false; });
 $("closeset").addEventListener("click", () => { $("settings").hidden = true; home(); });
 $("settings").addEventListener("click", e => { if (e.target.id === "settings") { $("settings").hidden = true; home(); } });
 $("free").addEventListener("change", e => { S.free = e.target.checked; save(); });
+$("detail").addEventListener("change", e => { S.detail = e.target.checked; save(); if (S.detail) loadASR().catch(() => {}); else setDStat(ASR ? "pronto (desligado)" : "desligado"); });
 $("voice").addEventListener("change", e => { S.voice = e.target.value; save(); speak("Hi! Welcome to Canada."); });
 $("bcopy").addEventListener("click", async () => { const code = btoa(unescape(encodeURIComponent(JSON.stringify(S)))); $("bkp").value = code; try { await navigator.clipboard.writeText(code); toast("Código copiado"); } catch (e) { $("bkp").select(); toast("Selecione e copie o código"); } });
 $("bimport").addEventListener("click", () => { try { const o = JSON.parse(decodeURIComponent(escape(atob($("bkp").value.trim())))); if (typeof o.xp !== "number" || typeof o.done !== "object") throw 0; S = Object.assign(S, o); save(); toast("Progresso importado"); home(); } catch (e) { toast("Código inválido"); } });
 $("reset").addEventListener("click", () => { $("resetq").hidden = false; });
-$("reset2").addEventListener("click", () => { S = {xp: 0, done: {}, days: [], free: false, voice: S.voice, notes: {}, tab: "A1", today: "", todayCount: 0}; save(); $("settings").hidden = true; toast("Progresso apagado"); home(); });
+$("reset2").addEventListener("click", () => { S = {xp: 0, done: {}, days: [], free: false, voice: S.voice, notes: {}, speak: {}, hideEn: false, detail: false, tab: "A1", today: "", todayCount: 0}; save(); $("settings").hidden = true; toast("Progresso apagado"); home(); });
+
+
+/* ---------- treino de fala ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const MIC = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
+const SLOW = '<span aria-hidden="true" style="font-size:17px">🐢</span>';
+const NUMW = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+const numWord = n => n < 20 ? NUMW[n] : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? " " + NUMW[n % 10] : "") : String(n);
+const SAME = {gonna: "going to", gotta: "got to", wanna: "want to", ok: "okay", "o k": "okay", alright: "all right", cannot: "can not", "e mail": "email", lgtm: ""};
+function swords(s) {
+  s = s.toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[’`]/g, "'").replace(/\ba\.m\./g, " am ").replace(/\bp\.m\./g, " pm ")
+    .replace(/\bwon't\b/g, "will not").replace(/\bcan't\b/g, "can not").replace(/n't\b/g, " not")
+    .replace(/'m\b/g, " am").replace(/'re\b/g, " are").replace(/'ve\b/g, " have").replace(/'ll\b/g, " will").replace(/'/g, "")
+    .replace(/\d+/g, d => " " + numWord(+d) + " ").replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim();
+  s = " " + s + " ";
+  for (const k in SAME) s = s.split(" " + k + " ").join(" " + SAME[k] + " ");
+  return s.split(" ").filter(Boolean);
+}
+const targets = en => en.replace(/<[^>]+>/g, "").split(/\s+\/\s+/).map(x => x.trim()).filter(Boolean);
+function scoreOne(target, heard) {
+  const T = swords(target), H = swords(heard), m = T.length, n = H.length;
+  const dp = Array.from({length: m + 1}, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) dp[i][j] = T[i] === H[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const ok = new Array(m).fill(false); let i = 0, j = 0;
+  while (i < m && j < n) { if (T[i] === H[j]) { ok[i] = true; i++; j++; } else if (dp[i + 1][j] >= dp[i][j + 1]) i++; else j++; }
+  const hit = ok.filter(Boolean).length; const extra = Math.max(0, n - hit - 1);
+  return {pct: m ? Math.max(0, (hit - extra * 0.5) / m) : 0, T, ok};
+}
+function bestScore(en, heardList) {
+  let best = null;
+  targets(en).forEach(t => heardList.forEach(h => { const r = scoreOne(t, h); r.heard = h; if (!best || r.pct > best.pct) best = r; }));
+  return best;
+}
+let rec = null;
+function listen(onInterim) {
+  return new Promise((res, rej) => {
+    if (!SR) return rej("nosr");
+    if (rec) try { rec.abort(); } catch (e) {}
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    const r = new SR(); rec = r;
+    r.lang = "en-US"; r.interimResults = true; r.maxAlternatives = 5; r.continuous = false;
+    const finals = []; let interim = "";
+    r.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) { const R = e.results[i]; if (R.isFinal) finals[i] = [...R].map(a => a.transcript); else { interim = R[0].transcript; onInterim && onInterim(interim); } } };
+    r.onerror = e => { rec = null; rej(e.error); };
+    r.onend = () => { rec = null; const f = finals.filter(Boolean); res(f.length === 1 ? f[0] : f.length ? [f.map(a => a[0]).join(" ")] : interim ? [interim] : []); };
+    r.start();
+  });
+}
+const MICERR = {"not-allowed": "Libere o microfone: toque no cadeado ao lado do endereço do site e permita o microfone.", "service-not-allowed": "Libere o microfone nas permissões do navegador.", "no-speech": "Não ouvi nada. Toque no microfone e fale logo em seguida.", "audio-capture": "Não encontrei um microfone neste aparelho.", network: "O reconhecimento de fala precisa de internet.", nosr: "Seu navegador não reconhece fala. Use o Chrome (computador ou Android) ou o Safari no iPhone."};
+function phraseCard(key, en, extra, opts = {}) {
+  const plain = en.replace(/<[^>]+>/g, "");
+  const best = S.speak[key];
+  return `<div class="ph${opts.big ? " big" : ""}" data-key="${esc(key)}" data-en="${esc(plain)}"><div class="phtop"><div class="tx">${best >= 0.9 ? '<span class="mast" title="Dominada">★</span>' : ""}<b class="pen${opts.hide ? " blur" : ""}">${en}</b>${extra ? `<em hidden>${extra}</em>` : ""}</div><div class="phb"><button class="spk" data-ph="play" aria-label="Ouvir">${SPK}</button><button class="spk" data-ph="slow" aria-label="Ouvir devagar">${SLOW}</button><button class="spk mic" data-ph="mic" aria-label="Falar e conferir">${MIC}</button></div></div><div class="res" aria-live="polite"></div></div>`;
+}
+/* ---------- pronúncia detalhada (modelo de fonemas no navegador) ---------- */
+const MODEL_ID = "robg/speako-phoneme-recognizer";
+const TJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.2/dist/transformers.min.js";
+const PH_INV = new Set(["aɪ", "aʊ", "eɪ", "oʊ", "ɔɪ", "b", "d", "f", "g", "h", "i", "j", "k", "l", "m", "n", "p", "s", "t", "u", "v", "w", "z", "æ", "ð", "ŋ", "ɑ", "ə", "ɛ", "ɝ", "ɪ", "ɹ", "ɾ", "ʃ", "ʊ", "ʤ", "ʧ", "θ"]);
+const PRON = window.PRON || {};
+const TIP = {
+  "θ": ["TH de think", "língua entre os dentes soprando o ar (não é t nem f)"], "ð": ["TH de this", "língua entre os dentes, vibrando (não é d)"],
+  "æ": ["A de cat", "boca bem aberta, entre á e é"], "ɪ": ["I curto de ship", "mais relaxado e curto que o i do português"], "i": ["I longo de sheep", "i esticado, sorrindo"],
+  "ʊ": ["U curto de book", "relaxado, lábios quase sem bico"], "u": ["U longo de food", "u esticado com bico"], "ɝ": ["ER de bird", "vogal com r americano, língua curvada"],
+  "ɹ": ["R americano", "língua curvada para trás sem tocar o céu da boca (não é o r de 'rato')"], "h": ["H de house", "só um sopro (não é o 'rr' de carro)"],
+  "ŋ": ["NG de sing", "termina no fundo da boca, sem 'gui' no fim"], "ə": ["vogal neutra (schwa)", "som fraquinho, boca relaxada"], "ɛ": ["É de bed", "é aberto"],
+  "eɪ": ["EI de day", "termine fechando em i"], "oʊ": ["OU de go", "termine fazendo bico"], "aɪ": ["AI de my", ""], "aʊ": ["AU de now", ""], "ɔɪ": ["ÓI de boy", ""],
+  "ʃ": ["SH de she", ""], "ʧ": ["TCH de church", ""], "ʤ": ["DJ de job", ""], "j": ["Y de yes", ""], "w": ["W de we", "lábios em bico"], "ɑ": ["A de hot", "á bem aberto, no fundo da boca"],
+  "l": ["L", "no fim da palavra a língua encosta atrás dos dentes (não vire 'u')"], "t": ["T", "não vire 'tch' antes de i"], "d": ["D", "não vire 'dj' antes de i"],
+  "z": ["Z", "vibrando, como em is e does"], "v": ["V", "dentes de cima no lábio de baixo"], "s": ["S", ""], "m": ["M", "feche os lábios no final"], "n": ["N", ""],
+  "f": ["F", ""], "p": ["P", ""], "b": ["B", ""], "k": ["K", ""], "g": ["G", ""], "ɾ": ["T/D rápido", ""]
+};
+const tipTxt = s => { const t = TIP[s]; return t ? `${t[0]}${t[1] ? ": " + t[1] : ""}` : ""; };
+let ASR = null, asrLoading = null, DSTAT = "desligado";
+function setDStat(t) { DSTAT = t; document.querySelectorAll(".dstat").forEach(e => { e.textContent = t; }); }
+function loadASR() {
+  if (ASR) return Promise.resolve(ASR);
+  if (asrLoading) return asrLoading;
+  setDStat("carregando…");
+  const prog = {};
+  asrLoading = (async () => {
+    const T = await import(TJS);
+    T.env.allowLocalModels = false;
+    ASR = await T.pipeline("automatic-speech-recognition", MODEL_ID, {
+      dtype: "q8", device: "wasm",
+      progress_callback: p => {
+        if (p.status === "progress" && p.total) { prog[p.file] = [p.loaded, p.total]; const v = Object.values(prog); const l = v.reduce((a, x) => a + x[0], 0), t = v.reduce((a, x) => a + x[1], 0); if (t > 5e6) setDStat(`baixando ${Math.round(l / t * 100)}% (${Math.round(t / 1e6)} MB, só na 1ª vez)`); }
+        if (p.status === "ready") setDStat("preparando…");
+      }
+    });
+    setDStat("pronto ✓"); return ASR;
+  })().catch(e => { asrLoading = null; ASR = null; setDStat("erro ao carregar: " + (e.message || e)); throw e; });
+  return asrLoading;
+}
+function ptoks(s) {
+  s = s.replace(/<[^>]+>/g, " ").toLowerCase().replace(/[’`]/g, "'").replace(/\([^)]*\)/g, " ").replace(/\d+/g, d => " " + numWord(+d) + " ");
+  return s.match(/[a-z]+(?:'[a-z]+)*/g) || [];
+}
+function phSplit(str) {
+  const out = [];
+  for (const w of str.trim().split(/\s+/)) {
+    const cs = [...w]; let i = 0;
+    while (i < cs.length) { const two = cs[i] + (cs[i + 1] || ""); if (cs[i + 1] && PH_INV.has(two)) { out.push(two); i += 2; } else { if (PH_INV.has(cs[i])) out.push(cs[i]); i++; } }
+  }
+  return out;
+}
+const RED = new Set(["ə", "ɪ", "ɛ", "ʊ", "i", "u"]);
+function phCost(tg, got) {
+  const un = tg.endsWith("_"), b = un ? tg.slice(0, -1) : tg;
+  if (b === got) return 0;
+  if (got === "ɾ" && (b === "t" || b === "d")) return 0;
+  if (un && (RED.has(b) || ["aɪ", "æ", "ɑ"].includes(b)) && RED.has(got)) return 0;
+  if (b === "ɝ" && got === "ə" && un) return 0.3;
+  return 1;
+}
+function align(T, G) {
+  const n = T.length, m = G.length, INS = 0.6;
+  const D = Array.from({length: n + 1}, () => new Float64Array(m + 1));
+  for (let i = 1; i <= n; i++) D[i][0] = i;
+  for (let j = 1; j <= m; j++) D[0][j] = j * INS;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) D[i][j] = Math.min(D[i - 1][j - 1] + phCost(T[i - 1].p, G[j - 1]), D[i - 1][j] + 1, D[i][j - 1] + INS);
+  const ops = []; let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && Math.abs(D[i][j] - (D[i - 1][j - 1] + phCost(T[i - 1].p, G[j - 1]))) < 1e-9) { const c = phCost(T[i - 1].p, G[j - 1]); ops.push({k: c === 0 ? "ok" : "sub", t: i - 1, g: G[j - 1], j: j - 1, c}); i--; j--; }
+    else if (i > 0 && Math.abs(D[i][j] - (D[i - 1][j] + 1)) < 1e-9) { ops.push({k: "del", t: i - 1, c: 1}); i--; }
+    else { ops.push({k: "ins", g: G[j - 1], j: j - 1, c: INS}); j--; }
+  }
+  return ops.reverse();
+}
+const FUNC = new Set("a an the to of for and or but at in on you your my me he him she her we us they them it is are was were am be been can could would should will do does did have has had that than as from with".split(" "));
+// em palavras curtas de função, a vogal reduzida (ex.: "you" → "yə", "to" → "tə") é o normal na fala nativa
+function buildT(words, pick) { const T = []; words.forEach((w, wi) => { if (w.v) w.v[pick[wi]].split(" ").forEach(p => T.push({p: FUNC.has(w.w) && RED.has(p.replace("_", "")) || FUNC.has(w.w) && ["aɪ", "æ", "ɑ"].includes(p.replace("_", "")) ? p.replace("_", "") + "_" : p, w: wi})); }); return T; }
+function phScoreOne(text, G) {
+  const words = ptoks(text).map(w => ({w, v: PRON[w] || null}));
+  if (!words.some(w => w.v)) return null;
+  const pick = words.map(() => 0);
+  let T = buildT(words, pick), ops = align(T, G);
+  // escolhe a variante de pronúncia (ex.: the = ðə / ði) que combina melhor com o trecho ouvido
+  const range = words.map(() => [Infinity, -1]);
+  ops.forEach(o => { if (o.j != null && o.t != null) { const r = range[T[o.t].w]; r[0] = Math.min(r[0], o.j); r[1] = Math.max(r[1], o.j); } });
+  let changed = false;
+  words.forEach((w, wi) => {
+    if (!w.v || w.v.length < 2 || range[wi][1] < 0) return;
+    const seg = G.slice(range[wi][0], range[wi][1] + 1); let best = 0, bc = Infinity;
+    w.v.forEach((v, vi) => { const tt = v.split(" ").map(p => ({p, w: 0})); const c = align(tt, seg).reduce((a, o) => a + o.c, 0); if (c < bc) { bc = c; best = vi; } });
+    if (best !== pick[wi]) { pick[wi] = best; changed = true; }
+  });
+  if (changed) { T = buildT(words, pick); ops = align(T, G); }
+  const per = words.map(w => ({w: w.w, has: !!w.v, n: 0, cost: 0, errs: []}));
+  let lastW = 0, cost = 0;
+  ops.forEach(o => {
+    if (o.t != null) { const wi = T[o.t].w; lastW = wi; per[wi].n++; per[wi].cost += o.c; cost += o.c; const exp = T[o.t].p.replace("_", ""); if (o.k === "sub" && o.c >= 1) per[wi].errs.push({k: "sub", exp, got: o.g}); if (o.k === "del") per[wi].errs.push({k: "del", exp}); }
+    else { per[lastW].cost += o.c * 0.5; cost += o.c * 0.5; per[lastW].errs.push({k: "ins", got: o.g}); }
+  });
+  per.forEach(p => { p.sc = p.n ? Math.max(0, 1 - p.cost / p.n) : null; });
+  return {pct: Math.max(0, 1 - cost / Math.max(1, T.length)), per};
+}
+function phScore(en, G) { let best = null; targets(en).forEach(t => { const r = phScoreOne(t, G); if (r && (!best || r.pct > best.pct)) best = r; }); return best; }
+
+let AC = null, recStop = null;
+function getAC() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); return AC; }
+function to16k(buf, rate) {
+  if (rate === 16000) return buf;
+  const ratio = rate / 16000, n = Math.floor(buf.length / ratio), out = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = i * ratio, a = Math.floor(x), f = x - a; out[i] = buf[a] * (1 - f) + (buf[a + 1] || 0) * f; }
+  return out;
+}
+async function record() {
+  const stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true, channelCount: 1}});
+  const ac = getAC(); if (ac.state === "suspended") await ac.resume();
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(4096, 1, 1);
+  const chunks = []; let started = false, quiet = 0, total = 0, done = false, firstVoice = 0;
+  return new Promise(res => {
+    const finish = () => {
+      if (done) return; done = true; recStop = null;
+      try { proc.disconnect(); src.disconnect(); } catch (e) {} stream.getTracks().forEach(t => t.stop());
+      let len = 0; chunks.forEach(c => len += c.length); const all = new Float32Array(len); let o = 0; chunks.forEach(c => { all.set(c, o); o += c.length; });
+      const startAt = Math.max(0, firstVoice - Math.round(ac.sampleRate * 0.25));
+      res({audio: to16k(all.subarray(startAt), ac.sampleRate), voiced: started});
+    };
+    recStop = finish;
+    proc.onaudioprocess = e => {
+      if (done) return;
+      const d = new Float32Array(e.inputBuffer.getChannelData(0)); chunks.push(d);
+      let s = 0; for (let k = 0; k < d.length; k++) s += d[k] * d[k]; const rms = Math.sqrt(s / d.length), dt = d.length / ac.sampleRate; total += dt;
+      if (rms > 0.015) { if (!started) firstVoice = (chunks.length - 1) * d.length; started = true; quiet = 0; } else if (started) quiet += dt;
+      if ((started && quiet > 1.3) || total > 12 || (!started && total > 7)) finish();
+    };
+    src.connect(proc); proc.connect(ac.destination);
+  });
+}
+function playAudio(a) { const ac = getAC(); const b = ac.createBuffer(1, a.length, 16000); b.copyToChannel(a, 0); const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination); s.start(); }
+
+async function tryPhrase(card) {
+  const key = card.dataset.key, en = card.dataset.en, out = card.querySelector(".res"), btn = card.querySelector(".mic");
+  if (btn.classList.contains("on")) { try { rec && rec.stop(); } catch (e) {} if (recStop) recStop(); return null; }
+  const detail = S.detail && ASR;
+  if (!SR && !detail) { out.innerHTML = `<p class="fb bad">${MICERR.nosr}</p>`; return null; }
+  document.querySelectorAll(".mic.on").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  const note = S.detail && !ASR ? `<p class="later">O modelo de pronúncia ainda está ${esc(DSTAT)}. Desta vez confiro só as palavras.</p>` : "";
+  out.innerHTML = `<p class="later">Ouvindo… fale a frase em inglês.</p>`;
+  let heard = [], recd = null;
+  try {
+    if (detail) {
+      const srP = SR ? listen(t => { out.innerHTML = `<p class="later">Ouvindo… “${esc(t)}”</p>`; }).catch(() => []) : Promise.resolve([]);
+      const recP = record();
+      srP.then(() => { if (recStop) setTimeout(() => recStop && recStop(), 400); });
+      recd = await recP; try { rec && rec.stop(); } catch (e) {}
+      heard = await srP;
+    } else heard = await listen(t => { out.innerHTML = `<p class="later">Ouvindo… “${esc(t)}”</p>`; });
+  } catch (e) {
+    btn.classList.remove("on"); const k = e && e.name === "NotAllowedError" ? "not-allowed" : e;
+    out.innerHTML = `<p class="fb bad">${MICERR[k] || "Não consegui ouvir (" + esc(e.message || e) + "). Tente de novo."}</p>`; return null;
+  }
+  btn.classList.remove("on");
+  if (!heard.length && !(recd && recd.voiced)) { out.innerHTML = `<p class="fb bad">${MICERR["no-speech"]}</p>`; return null; }
+
+  const r = heard.length ? bestScore(en, heard) : null;
+  let pr = null;
+  if (recd && recd.voiced) {
+    out.innerHTML = `<p class="later">Analisando os sons…</p>`;
+    try { const t0 = performance.now(); const {text} = await ASR(recd.audio); pr = phScore(en, phSplit(text)); if (pr) pr.ms = Math.round(performance.now() - t0); }
+    catch (e) { pr = null; }
+  }
+  // nota oficial: com o modo detalhado, vale a pronúncia som por som
+  const score = pr ? pr.pct : r ? r.pct : 0, goal = pr ? 0.8 : 0.9;
+  const cls = score >= goal ? "ok" : score >= goal - 0.2 ? "mid" : "bad";
+  const msg = pr ? (score >= goal ? "Pronúncia muito boa!" : score >= goal - 0.2 ? "Boa! Ajuste os sons marcados." : "Vamos de novo: ouça devagar (🐢) e repare nos sons marcados.")
+    : (score >= 0.9 ? "Perfeito! Deu para entender tudo." : score >= 0.7 ? "Quase lá! Repita as palavras em vermelho." : "Vamos de novo: ouça devagar (🐢) e repita.");
+  const mastered = score >= goal && (!pr || !r || r.pct >= 0.7);
+  const first = mastered && !(S.speak[key] >= 0.9);
+  if (mastered) S.speak[key] = Math.max(S.speak[key] || 0, 0.9);
+  else S.speak[key] = Math.max(S.speak[key] || 0, Math.min(score, 0.89));
+  if (first) { S.xp += 5; toast("Frase dominada! +5 XP"); }
+  if (!S.days.includes(today())) S.days.push(today());
+  save();
+  if (first && !card.querySelector(".mast")) card.querySelector(".tx").insertAdjacentHTML("afterbegin", '<span class="mast" title="Dominada">★</span>');
+  card.querySelector(".pen")?.classList.remove("blur");
+
+  let h = `<div class="score ${cls}"><b>${Math.round(score * 100)}%</b><span>${msg}</span></div>`;
+  if (pr) {
+    h += `<p class="words">${pr.per.map(p => `<span class="${p.sc == null ? "wna" : p.sc >= 0.85 ? "wok" : p.sc >= 0.6 ? "wmid" : "wbad"}" title="${p.sc == null ? "sem dado de pronúncia" : Math.round(p.sc * 100) + "%"}">${esc(p.w)}</span>`).join(" ")}</p>`;
+    const tips = []; const seen = new Set();
+    pr.per.forEach(p => p.errs.forEach(e => {
+      const id = e.k + (e.exp || "") + (e.got || ""); if (seen.has(id) || tips.length >= 4) return; seen.add(id);
+      if (e.k === "sub") tips.push(`<b>${esc(p.w)}</b>: saiu /${e.got}/ no lugar de /${e.exp}/. ${tipTxt(e.exp)}`);
+      if (e.k === "del") tips.push(`<b>${esc(p.w)}</b>: faltou o som /${e.exp}/. ${tipTxt(e.exp)}`);
+      if (e.k === "ins" && RED.has(e.got)) tips.push(`<b>${esc(p.w)}</b>: apareceu uma vogal a mais (/${e.got}/). Cuidado com o "i" no fim das palavras (big, not "bigui").`);
+    }));
+    if (tips.length) h += `<ul class="tips">${tips.map(t => `<li>${t}</li>`).join("")}</ul>`;
+    if (r) h += `<p class="later">Palavras entendidas: ${Math.round(r.pct * 100)}% · “${esc(r.heard)}”</p>`;
+    h += `<div class="row"><button class="btn ghost small" data-ph="me">▶ Ouvir minha voz</button><span class="later">análise em ${(pr.ms / 1000).toFixed(1)} s</span></div>`;
+    card._audio = recd.audio;
+  } else if (r) {
+    h += `<p class="words">${r.T.map((w, i) => `<span class="${r.ok[i] ? "wok" : "wbad"}">${w}</span>`).join(" ")}</p><p class="later">Entendi: “${esc(r.heard)}”</p>` + note;
+  }
+  out.innerHTML = h;
+  if ($("fcount")) $("fcount").textContent = falaCount();
+  return pr ? (mastered ? 1 : score * 0.9) : score;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-ph]"); if (!b) return;
+  const card = b.closest(".ph"), en = card.dataset.en.replace(/([.!?])?\s+\/\s+/g, (m, p) => (p || ".") + " ").replace(/\([^)]*\)/g, "");
+  if (b.dataset.ph === "play") speak(en);
+  if (b.dataset.ph === "slow") speak(en, 0.6);
+  if (b.dataset.ph === "mic") tryPhrase(card);
+  if (b.dataset.ph === "me" && card._audio) playAudio(card._audio);
+});
+document.addEventListener("click", e => { const tx = e.target.closest(".ph .tx"); if (!tx || tx.closest("#lbody")) return; const em = tx.querySelector("em"); if (em) em.hidden = !em.hidden; tx.querySelector(".pen")?.classList.remove("blur"); });
+
+const F = window.FRASES || [];
+const fkey = (m, i) => `f${m}-${i}`;
+const falaCount = () => F.reduce((a, m, mi) => a + m.items.filter((_, i) => S.speak[fkey(mi, i)] >= 0.9).length, 0);
+const fextra = it => `${it.pt}<br><span class="pr">Pronúncia: ${esc(it.pr)}</span>${it.pv ? `<br><span class="pr">${esc(it.pv)}</span>` : ""}`;
+let FM = 0, FMODE = "list", DI = 0, autoT = null;
+function fala() {
+  clearTimeout(autoT);
+  $("ftotal").textContent = F.reduce((a, m) => a + m.items.length, 0);
+  $("fcount").textContent = falaCount();
+  $("fwarn").innerHTML = SR ? "" : `<p class="card warn">${MICERR.nosr} Você ainda pode ouvir e repetir em voz alta.</p>`;
+  $("ftabs").innerHTML = F.map((m, i) => `<button class="tab" role="tab" aria-selected="${i === FM}" data-m="${i}">${i + 1}. ${esc(m.title)} <small>${m.items.filter((_, k) => S.speak[fkey(i, k)] >= 0.9).length}/${m.items.length}</small></button>`).join("");
+  $("mlist").setAttribute("aria-pressed", FMODE === "list"); $("mdrill").setAttribute("aria-pressed", FMODE === "drill");
+  $("hideopt").hidden = FMODE !== "drill";
+  const m = F[FM];
+  if (FMODE === "list") {
+    $("fbody").innerHTML = `<p class="later">Toque na frase para ver tradução e pronúncia. 🔊 ouvir · 🐢 devagar · 🎤 falar e conferir. Acertando 90% a frase ganha ★.</p>` + m.items.map((it, i) => phraseCard(fkey(FM, i), it.en, fextra(it))).join("");
+  } else drill(false);
+}
+function drill(autoplay) {
+  clearTimeout(autoT);
+  const m = F[FM]; DI = Math.min(DI, m.items.length - 1); const it = m.items[DI];
+  $("fbody").innerHTML = `<p class="later">Frase ${DI + 1} de ${m.items.length}. A frase toca sozinha e o microfone abre em seguida: é só repetir.</p>` + phraseCard(fkey(FM, DI), it.en, fextra(it), {big: true, hide: S.hideEn}) +
+    `<div class="nav"><button class="btn ghost" id="dprev"${DI === 0 ? " disabled" : ""}>Anterior</button>${autoplay ? "" : `<button class="btn" id="dstart">▶ Começar</button>`}<button class="btn ghost" id="dnext">${DI === m.items.length - 1 ? "Fim do módulo" : "Próxima"}</button></div>`;
+  if (autoplay) runDrill();
+}
+function runDrill() {
+  const card = $("fbody").querySelector(".ph"); if (!card) return;
+  const en = card.dataset.en.replace(/([.!?])?\s+\/\s+/g, (m, p) => (p || ".") + " ").replace(/\([^)]*\)/g, "");
+  speak(en, 0.92, () => { if (!SR || document.body.className !== "v-fala") return; autoT = setTimeout(async () => {
+    const p = await tryPhrase(card);
+    if (p >= 0.9 && DI < F[FM].items.length - 1) autoT = setTimeout(() => { DI++; drill(true); }, 1800);
+  }, 250); });
+}
+$("fbody").addEventListener("click", e => {
+  if (e.target.id === "dstart") { e.target.remove(); runDrill(); }
+  if (e.target.id === "dprev") { DI--; drill(true); }
+  if (e.target.id === "dnext") { if (DI < F[FM].items.length - 1) { DI++; drill(true); } else { FM = (FM + 1) % F.length; DI = 0; fala(); } }
+});
+$("ftabs").addEventListener("click", e => { const b = e.target.closest(".tab"); if (b) { FM = +b.dataset.m; DI = 0; fala(); } });
+$("mlist").addEventListener("click", () => { FMODE = "list"; fala(); });
+$("mdrill").addEventListener("click", () => { FMODE = "drill"; DI = 0; fala(); });
+$("hideen").addEventListener("change", e => { S.hideEn = e.target.checked; save(); if (FMODE === "drill") drill(false); });
+$("fback").addEventListener("click", () => { location.hash = ""; });
+$("fset").addEventListener("click", e => { e.preventDefault(); $("openset").click(); });
 
 /* ---------- rotas ---------- */
 $("gbody").innerHTML = `<h3>Como usar</h3>${D.guide.como}<h3>Visão geral</h3>${D.guide.visao}<h3>Pronúncia e hábitos</h3>${D.guide.pron}`;
 $("gbody").querySelectorAll("table").forEach(t => { const w = document.createElement("div"); w.className = "tw"; t.replaceWith(w); w.appendChild(t); });
 function route() {
+  if (S.detail && /^(fala|l-)/.test(location.hash.slice(1))) loadASR().catch(() => {});
+  clearTimeout(autoT); try { rec && rec.abort(); } catch (e) {} if ("speechSynthesis" in window) speechSynthesis.cancel();
   const h = location.hash.slice(1);
   if (h.startsWith("l-") && LESSONS[h.slice(2)]) openLesson(h.slice(2));
+  else if (h === "fala") { document.body.className = "v-fala"; fala(); scrollTo(0, 0); }
   else if (h === "guia") { document.body.className = "v-guide"; scrollTo(0, 0); }
   else { document.body.className = ""; home(); }
 }
