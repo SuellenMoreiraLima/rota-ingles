@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rota do Inglês</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="home">
+  <header class="band"><div class="wrap top">
+    <div><h1>Rota do Inglês</h1><p class="sub">De Halifax a Vancouver: do A1 ao C2, uma estação por vez.</p></div>
+    <div class="stats">
+      <div class="stat"><b id="sxp">0</b><span>XP · nível <i id="slvl">1</i></span><div class="xpbar"><i id="sbar"></i></div></div>
+      <div class="stat"><b id="sstreak">0</b><span>dias seguidos</span></div>
+      <div class="stat"><b id="sgoal">0/1</b><span>meta de hoje</span></div>
+      <div class="stat"><b id="sstars">0</b><span>estrelas</span></div>
+    </div>
+  </div></header>
+  <section class="route"><div class="fig" id="fig"><svg id="map" role="img" aria-label="Mapa da rota pelos níveis"></svg></div></section>
+  <nav class="band tabsband"><div class="wrap tabs" id="tabs"></div></nav>
+  <main class="band"><div class="wrap">
+    <div class="lvlhead"><h2 id="lvltitle"></h2><div class="row"><a class="btn ghost" href="#guia">Guia do plano</a><button class="btn ghost" id="openset">Ajustes</button></div></div>
+    <details class="intro"><summary>Sobre este nível</summary><div id="lvlintro"></div></details>
+    <div id="mods"></div>
+    <h2 class="stamps-t">Passaporte</h2>
+    <div class="stamps" id="stamps"></div>
+  </div></main>
+  <footer class="band"><div class="wrap">Conteúdo do seu Plano de Estudos A2 → C2 e da Revisão A1. Vídeos de canais do YouTube (Ellii, Bob the Canadian, engVid, Rachel's English e outros). Progresso salvo neste navegador; use Ajustes para fazer backup.</div></footer>
+</div>
+
+<div id="lesson" class="band"><div class="wrap">
+  <div class="lhead"><button class="btn ghost" id="back">← Mapa</button><div class="stat"><b id="lxp">0</b><span>XP nesta fase</span></div></div>
+  <p class="crumb" id="lcrumb"></p>
+  <h2 id="ltitle"></h2>
+  <div class="steps" id="lsteps"></div>
+  <div id="lbody"></div>
+  <div class="nav"><button class="btn ghost" id="prev">Voltar</button><button class="btn" id="next">Continuar</button></div>
+</div></div>
+
+<div id="guide" class="band"><div class="wrap narrow">
+  <button class="btn ghost" id="gback">← Mapa</button>
+  <h2>Guia do plano</h2>
+  <div class="card" id="gbody"></div>
+</div></div>
+
+<div class="modal" id="settings" hidden><div class="card">
+  <h2>Ajustes</h2>
+  <label class="check"><input type="checkbox" id="free"> Modo livre: abrir todas as fases (para estudar fora de ordem)</label>
+  <label class="field">Voz para ouvir as frases <select id="voice"></select></label>
+  <h3>Backup do progresso</h3>
+  <p class="later">Copie o código para levar seu progresso para outro aparelho, ou cole um código aqui e importe.</p>
+  <textarea id="bkp" rows="4"></textarea>
+  <div class="row"><button class="btn ghost" id="bcopy">Copiar código</button><button class="btn ghost" id="bimport">Importar código</button></div>
+  <h3>Zerar</h3>
+  <div class="row"><button class="btn ghost" id="reset">Apagar todo o progresso</button><span id="resetq" class="later" hidden>Tem certeza? <button class="btn" id="reset2">Sim, apagar</button></span></div>
+  <div class="row end"><button class="btn" id="closeset">Fechar</button></div>
+</div></div>
+<div class="toast" id="toast" role="status"></div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
