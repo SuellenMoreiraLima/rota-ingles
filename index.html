@@ -22,7 +22,7 @@
   <section class="route"><div class="fig" id="fig"><svg id="map" role="img" aria-label="Mapa da rota pelos níveis"></svg></div></section>
   <nav class="band tabsband"><div class="wrap tabs" id="tabs"></div></nav>
   <main class="band"><div class="wrap">
-    <div class="lvlhead"><h2 id="lvltitle"></h2><div class="row"><a class="btn" href="#fala"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg> Treino de fala</a><a class="btn ghost" href="#guia">Guia do plano</a><button class="btn ghost" id="openset">Ajustes</button></div></div>
+    <div class="lvlhead"><h2 id="lvltitle"></h2><div class="row"><a class="btn" href="#fala"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg> Treino de fala</a><a class="btn ghost" href="#biblia">📖 Bíblia em inglês</a><a class="btn ghost" href="#guia">Guia do plano</a><button class="btn ghost" id="openset">Ajustes</button></div></div>
     <details class="intro"><summary>Sobre este nível</summary><div id="lvlintro"></div></details>
     <div id="mods"></div>
     <h2 class="stamps-t">Passaporte</h2>
@@ -55,6 +55,25 @@
   <div class="tabs" id="ftabs" style="margin:10px 0"></div>
   <div class="row"><button class="btn ghost" id="mlist">Lista de frases</button><button class="btn ghost" id="mdrill">Ouça e repita</button><label class="check" id="hideopt" style="margin:0"><input type="checkbox" id="hideen"> Esconder o texto (treino de ouvido)</label></div>
   <div id="fbody" style="margin-top:14px"></div>
+</div></div>
+
+<div id="biblia" class="band"><div class="wrap narrow">
+  <button class="btn ghost" id="bback">← Mapa</button>
+  <h2 style="margin-top:14px">📖 Bíblia em inglês</h2>
+  <p class="later">Seu hábito diário, separado das fases: marque a leitura do capítulo e o vídeo sobre ele.</p>
+  <div class="card bday">
+    <div class="row" style="justify-content:space-between"><h3 id="bdate" style="margin:0"></h3><button class="btn ghost small" id="btoday" hidden>Voltar para hoje</button></div>
+    <label class="field">Capítulo do dia <input id="bch" autocomplete="off" placeholder="ex.: John 3"></label>
+    <label class="check big"><input type="checkbox" id="bread"> Li o capítulo em inglês</label>
+    <label class="check big"><input type="checkbox" id="bvid"> Vi um vídeo sobre o capítulo</label>
+    <div class="row" id="blinks" style="margin-top:10px"></div>
+  </div>
+  <div class="stats bst" id="bstats"></div>
+  <h3>Últimas 13 semanas</h3>
+  <div class="cal" id="bcal"></div>
+  <p class="later legend"><i class="dc l0"></i> nada <i class="dc l1"></i> um dos dois <i class="dc l2"></i> leitura + vídeo · toque num dia para marcar ou corrigir</p>
+  <h3>Últimos registros</h3>
+  <ul class="bhist" id="bhist"></ul>
 </div></div>
 
 <div class="modal" id="settings" hidden><div class="card">

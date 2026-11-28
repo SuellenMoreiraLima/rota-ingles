@@ -8,7 +8,7 @@ try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-const dayStr = d => d.toISOString().slice(0, 10);
+const dayStr = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = () => dayStr(new Date());
 const SPK = '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>';
 
@@ -553,6 +553,52 @@ $("hideen").addEventListener("change", e => { S.hideEn = e.target.checked; save(
 $("fback").addEventListener("click", () => { location.hash = ""; });
 $("fset").addEventListener("click", e => { e.preventDefault(); $("openset").click(); });
 
+
+/* ---------- Bíblia em inglês: hábito diário ---------- */
+const BKEY = () => (S.bible = S.bible || {});
+let BSEL = today();
+const parseDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const fmtDay = s => parseDay(s).toLocaleDateString("pt-BR", {weekday: "long", day: "numeric", month: "long"});
+function nextChapter(before) {
+  const B = BKEY(); const ds = Object.keys(B).filter(d => d < before && B[d].ch).sort();
+  if (!ds.length) return "";
+  const m = B[ds[ds.length - 1]].ch.trim().match(/^(.*?)\s*(\d+)$/);
+  return m ? `${m[1]} ${+m[2] + 1}` : "";
+}
+function bStreak(k) { const B = BKEY(); let n = 0; const d = new Date(); if (!(B[today()] || {})[k]) d.setDate(d.getDate() - 1); while ((B[dayStr(d)] || {})[k]) { n++; d.setDate(d.getDate() - 1); } return n; }
+function bCount(k, days) { const B = BKEY(); let n = 0; const d = new Date(); for (let i = 0; i < days; i++) { if ((B[dayStr(d)] || {})[k]) n++; d.setDate(d.getDate() - 1); } return n; }
+function bBest(k) { const B = BKEY(); const ds = Object.keys(B).filter(d => B[d][k]).sort(); let best = 0, cur = 0, prev = null; ds.forEach(s => { const d = parseDay(s); cur = prev && (d - prev) / 864e5 === 1 ? cur + 1 : 1; best = Math.max(best, cur); prev = d; }); return best; }
+function biblia() {
+  const B = BKEY(); const e = B[BSEL] || {};
+  $("bdate").textContent = BSEL === today() ? "Hoje, " + fmtDay(BSEL) : fmtDay(BSEL);
+  $("btoday").hidden = BSEL === today();
+  $("bch").value = e.ch || ""; $("bch").placeholder = nextChapter(BSEL) || "ex.: John 3";
+  $("bread").checked = !!e.r; $("bvid").checked = !!e.v;
+  const ch = (e.ch || $("bch").placeholder).replace(/^ex\.: /, "").trim();
+  const q = encodeURIComponent(ch);
+  $("blinks").innerHTML = ch ? `<a class="btn ghost small" href="https://www.biblegateway.com/passage/?search=${q}&version=NIV" target="_blank" rel="noopener">Ler ${esc(ch)} (NIV)</a><a class="btn ghost small" href="https://www.youtube.com/results?search_query=${encodeURIComponent(ch + " bible explained")}" target="_blank" rel="noopener">Vídeos sobre ${esc(ch)}</a>` : "";
+  $("bstats").innerHTML = [["r", "leitura"], ["v", "vídeo"]].map(([k, n]) => `<div class="stat"><b>${bStreak(k)}</b><span>dias seguidos de ${n}</span></div><div class="stat"><b>${bCount(k, 30)}/30</b><span>${n} nos últimos 30 dias</span></div><div class="stat"><b>${bBest(k)}</b><span>recorde de ${n}</span></div>`).join("");
+  // calendário das últimas 13 semanas
+  const end = new Date(); end.setDate(end.getDate() + (6 - end.getDay()));
+  const start = new Date(end); start.setDate(start.getDate() - 7 * 13 + 1);
+  let h = "", d = new Date(start);
+  for (let w = 0; w < 13; w++) { h += '<div class="wk">'; for (let i = 0; i < 7; i++) { const s = dayStr(d), x = B[s] || {}, fut = s > today(); const lv = (x.r ? 1 : 0) + (x.v ? 1 : 0); h += `<button class="dc l${lv}${s === BSEL ? " sel" : ""}${s === today() ? " hoje" : ""}" data-d="${s}"${fut ? " disabled" : ""} title="${esc(fmtDay(s))}${x.ch ? " · " + esc(x.ch) : ""}${x.r ? " · leu" : ""}${x.v ? " · vídeo" : ""}" aria-label="${esc(fmtDay(s))}"></button>`; d.setDate(d.getDate() + 1); } h += "</div>"; }
+  $("bcal").innerHTML = h;
+  const hist = Object.keys(B).filter(s => B[s].r || B[s].v).sort().reverse().slice(0, 8);
+  $("bhist").innerHTML = hist.length ? hist.map(s => `<li><b>${esc(parseDay(s).toLocaleDateString("pt-BR"))}</b> ${esc(B[s].ch || "")} ${B[s].r ? "📖" : ""}${B[s].v ? " 🎬" : ""}</li>`).join("") : '<li class="later">Nenhum dia marcado ainda.</li>';
+}
+function bSave() {
+  const B = BKEY(); const ch = $("bch").value.trim(), r = $("bread").checked, v = $("bvid").checked;
+  if (!ch && !r && !v) delete B[BSEL]; else B[BSEL] = {ch, r: r ? 1 : 0, v: v ? 1 : 0};
+  save(); biblia();
+}
+$("bread").addEventListener("change", () => { if ($("bread").checked && !$("bch").value.trim() && nextChapter(BSEL)) $("bch").value = nextChapter(BSEL); bSave(); if ($("bread").checked) toast("Leitura marcada 📖"); });
+$("bvid").addEventListener("change", () => { bSave(); if ($("bvid").checked) toast("Vídeo marcado 🎬"); });
+$("bch").addEventListener("change", bSave);
+$("bcal").addEventListener("click", e => { const b = e.target.closest(".dc"); if (b && !b.disabled) { BSEL = b.dataset.d; biblia(); } });
+$("btoday").addEventListener("click", () => { BSEL = today(); biblia(); });
+$("bback").addEventListener("click", () => { location.hash = ""; });
+
 /* ---------- rotas ---------- */
 $("gbody").innerHTML = `<h3>Como usar</h3>${D.guide.como}<h3>Visão geral</h3>${D.guide.visao}<h3>Pronúncia e hábitos</h3>${D.guide.pron}`;
 $("gbody").querySelectorAll("table").forEach(t => { const w = document.createElement("div"); w.className = "tw"; t.replaceWith(w); w.appendChild(t); });
@@ -561,6 +607,7 @@ function route() {
   clearTimeout(autoT); try { rec && rec.abort(); } catch (e) {} if ("speechSynthesis" in window) speechSynthesis.cancel();
   const h = location.hash.slice(1);
   if (h.startsWith("l-") && LESSONS[h.slice(2)]) openLesson(h.slice(2));
+  else if (h === "biblia") { document.body.className = "v-biblia"; BSEL = today(); biblia(); scrollTo(0, 0); }
   else if (h === "fala") { document.body.className = "v-fala"; fala(); scrollTo(0, 0); }
   else if (h === "guia") { document.body.className = "v-guide"; scrollTo(0, 0); }
   else { document.body.className = ""; home(); }
